@@ -28,6 +28,9 @@ class publisher(Node):
         self.linear_speed = 1.0
         self.angular_speed = -(self.linear_speed) / self.radius
 
+        self.kp_lin = 1.5
+        self.kp_ang = 2.0
+
         self.count = 0
 
     def receive_callback(self, msg):
@@ -40,24 +43,27 @@ class publisher(Node):
             targetUp -= 6.2832
         targetLat = targetUp - 1.5708
         if self.state == 'MOVEUP':
-            if abs(self.current_pose.y - (self.initPose.y + 4)) < 0.1:
-                self.state = 'TURNCW'
+            error3 = self.initPose.y + 4 - self.current_pose.y
+            if abs(error3) < 0.01:
                 self.cmd_vel.linear.x = 0.0
+                self.state = 'TURNCW'
             else:
-                self.cmd_vel.linear.x = 0.5
+                self.cmd_vel.linear.x = self.kp_lin * abs(error3)
         elif self.state == 'TURNACW':
-            if abs(self.current_pose.theta - targetUp) < 0.01:
+            error2 = targetUp - self.current_pose.theta
+            if abs(error2) < 0.002:
                 self.state = 'MOVEUP'
                 self.cmd_vel.angular.z = 0.0
             else:
-                self.cmd_vel.angular.z = 0.25
+                self.cmd_vel.angular.z = self.kp_ang * abs(error2)
 
         elif self.state == 'TURNCW':
-            if abs(self.current_pose.theta - targetLat) < 0.01:
-                self.state = 'MOVECIRC'
+            error = targetLat - self.current_pose.theta
+            if abs(error) < 0.002:
                 self.cmd_vel.angular.z = 0.0
+                self.state = 'MOVECIRC'
             else:
-                self.cmd_vel.angular.z = -0.25
+                self.cmd_vel.angular.z = -self.kp_ang * abs(error)
         elif self.state == 'MOVECIRC':
             if abs(self.current_pose.x -
                    self.initPose.x) < 0.1 and abs(self.current_pose.y - self.initPose.y) < 0.1:
