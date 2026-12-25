@@ -1,1 +1,91 @@
 #! /usr/bin/env python3
+
+
+import rclpy
+from rclpy.node import Node
+from turtlesim.msg import Pose
+from geometry_msgs.msg import Twist
+
+topic_sub = '/turtle1/pose'  # For feedback type stuff
+topic_pub = '/turtle1/cmd_vel'  # For Publishing the velocity as a Twist type message
+
+
+# Im going to be drawing a D with diameter = 4
+
+
+class publisher(Node):
+    def __init__(self):
+        super().__init__('publisher')
+        self.sub = self.create_subscription(Pose, topic_sub, self.receive_callback, 10)
+        self.pub = self.create_publisher(Twist, topic_pub, 10)
+
+        self.initPose = Pose()
+        self.current_pose = Pose()
+        self.cmd_vel = Twist()
+        self.state = 'REST'
+
+        self.radius = 2
+        self.linear_speed = 1.0
+        self.angular_speed = -(self.linear_speed) / self.radius
+
+        self.count = 0
+
+    def receive_callback(self, msg):
+        if self.count == 0:
+            self.initPose = msg
+            self.state = 'TURNACW'
+        self.current_pose = msg
+        targetUp = self.initPose.theta + 1.5708
+        if targetUp > 3.1416:
+            targetUp -= 6.2832
+        targetLat = targetUp - 1.5708
+        if self.state == 'MOVEUP':
+            if abs(self.current_pose.y - (self.initPose.y + 4)) < 0.1:
+                self.state = 'TURNCW'
+                self.cmd_vel.linear.x = 0.0
+            else:
+                self.cmd_vel.linear.x = 0.5
+        elif self.state == 'TURNACW':
+            if abs(self.current_pose.theta - targetUp) < 0.01:
+                self.state = 'MOVEUP'
+                self.cmd_vel.angular.z = 0.0
+            else:
+                self.cmd_vel.angular.z = 0.25
+
+        elif self.state == 'TURNCW':
+            if abs(self.current_pose.theta - targetLat) < 0.01:
+                self.state = 'MOVECIRC'
+                self.cmd_vel.angular.z = 0.0
+            else:
+                self.cmd_vel.angular.z = -0.25
+        elif self.state == 'MOVECIRC':
+            if abs(self.current_pose.x -
+                   self.initPose.x) < 0.1 and abs(self.current_pose.y - self.initPose.y) < 0.1:
+                self.state = 'REST'
+                self.cmd_vel.angular.z = 0.0
+                self.cmd_vel.linear.x = 0.0
+            else:
+                self.cmd_vel.linear.x = self.linear_speed
+                self.cmd_vel.angular.z = self.angular_speed
+        elif self.state == 'REST':
+            self.cmd_vel.linear.x = 0.0
+            self.cmd_vel.linear.y = 0.0
+            self.cmd_vel.angular.z = 0.0
+        self.pub.publish(self.cmd_vel)
+        self.count += 1
+
+
+def main(args=None):
+    rclpy.init(args=args)
+
+    sender = publisher()
+
+    rclpy.spin(sender)
+
+    sender.destroy_node()
+
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
