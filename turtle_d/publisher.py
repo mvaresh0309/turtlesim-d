@@ -6,6 +6,8 @@ from rclpy.node import Node
 from turtlesim.msg import Pose
 from geometry_msgs.msg import Twist
 
+import math
+
 topic_sub = '/turtle1/pose'  # For feedback type stuff
 topic_pub = '/turtle1/cmd_vel'  # For Publishing the velocity as a Twist type message
 
@@ -26,8 +28,6 @@ class publisher(Node):
 
         self.radius = 2
         self.linear_speed = 1.0
-        self.angular_speed = -(self.linear_speed) / self.radius
-
         self.kp_lin = 1.5
         self.kp_ang = 2.0
 
@@ -55,7 +55,7 @@ class publisher(Node):
                 self.state = 'MOVEUP'
                 self.cmd_vel.angular.z = 0.0
             else:
-                self.cmd_vel.angular.z = self.kp_ang * abs(error2)
+                self.cmd_vel.angular.z = self.kp_ang * (error2)
 
         elif self.state == 'TURNCW':
             error = targetLat - self.current_pose.theta
@@ -65,14 +65,17 @@ class publisher(Node):
             else:
                 self.cmd_vel.angular.z = -self.kp_ang * abs(error)
         elif self.state == 'MOVECIRC':
-            if abs(self.current_pose.x -
-                   self.initPose.x) < 0.1 and abs(self.current_pose.y - self.initPose.y) < 0.1:
-                self.state = 'REST'
-                self.cmd_vel.angular.z = 0.0
+            errx = self.initPose.x - self.current_pose.x
+            erry = self.initPose.y - self.current_pose.y
+            dist = math.hypot(errx, erry)
+            if abs(errx) < 0.015 and abs(erry) < 0.015:
                 self.cmd_vel.linear.x = 0.0
+                self.cmd_vel.angular.z = 0.0
+                self.state = 'REST'
             else:
-                self.cmd_vel.linear.x = self.linear_speed
-                self.cmd_vel.angular.z = self.angular_speed
+                self.cmd_vel.linear.x = min(self.linear_speed, self.kp_lin * dist)
+                self.cmd_vel.angular.z = -self.cmd_vel.linear.x / self.radius
+
         elif self.state == 'REST':
             self.cmd_vel.linear.x = 0.0
             self.cmd_vel.linear.y = 0.0
